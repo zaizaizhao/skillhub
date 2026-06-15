@@ -7,6 +7,8 @@ import com.iflytek.skillhub.domain.skill.service.SkillPublishService;
 import com.iflytek.skillhub.domain.skill.service.SkillQueryService;
 import com.iflytek.skillhub.domain.skill.validation.PackageEntry;
 import com.iflytek.skillhub.dto.SkillSummaryResponse;
+import com.iflytek.skillhub.dto.cli.CliDiscoverItemResponse;
+import com.iflytek.skillhub.dto.cli.CliDiscoverResponse;
 import com.iflytek.skillhub.dto.cli.CliDeleteResponse;
 import com.iflytek.skillhub.dto.cli.CliDryRunResponse;
 import com.iflytek.skillhub.dto.cli.CliPublishResponse;
@@ -33,18 +35,21 @@ public class CliSkillAppService {
     private final SkillDownloadService skillDownloadService;
     private final SkillDeleteAppService skillDeleteAppService;
     private final SkillPublishService skillPublishService;
+    private final com.iflytek.skillhub.service.SkillLabelAppService skillLabelAppService;
 
     public CliSkillAppService(
             SkillSearchAppService skillSearchAppService,
             SkillQueryService skillQueryService,
             SkillDownloadService skillDownloadService,
             SkillDeleteAppService skillDeleteAppService,
-            SkillPublishService skillPublishService) {
+            SkillPublishService skillPublishService,
+            com.iflytek.skillhub.service.SkillLabelAppService skillLabelAppService) {
         this.skillSearchAppService = skillSearchAppService;
         this.skillQueryService = skillQueryService;
         this.skillDownloadService = skillDownloadService;
         this.skillDeleteAppService = skillDeleteAppService;
         this.skillPublishService = skillPublishService;
+        this.skillLabelAppService = skillLabelAppService;
     }
 
     public record CliSearchItem(String namespace, String slug, String latestVersion, String summary) {}
@@ -65,6 +70,37 @@ public class CliSkillAppService {
                 .toList();
 
         return new CliSearchResult(items, response.total(), limit);
+    }
+
+    public CliDiscoverResponse discover(
+            String q,
+            String namespace,
+            String ownerId,
+            List<String> labels,
+            String visibility,
+            String sort,
+            int page,
+            int size,
+            String userId,
+            Map<Long, NamespaceRole> userNsRoles) {
+        SkillSearchAppService.SearchResponse response = skillSearchAppService.search(
+                q,
+                namespace,
+                sort != null && !sort.isBlank() ? sort : "newest",
+                page,
+                size,
+                labels,
+                ownerId,
+                visibility,
+                userId,
+                userNsRoles
+        );
+
+        List<CliDiscoverItemResponse> items = response.items().stream()
+                .map(item -> toDiscoverItem(item, userId, userNsRoles))
+                .toList();
+
+        return new CliDiscoverResponse(items, response.total(), page, size);
     }
 
     public CliResolveResponse resolve(String namespace, String slug, String version, String userId, Map<Long, NamespaceRole> userNsRoles) {
@@ -117,6 +153,47 @@ public class CliSkillAppService {
                 "delete",
                 result.namespace(),
                 result.slug()
+        );
+    }
+
+    private CliDiscoverItemResponse toDiscoverItem(
+            SkillSummaryResponse item,
+            String userId,
+            Map<Long, NamespaceRole> userNsRoles) {
+        SkillQueryService.SkillDetailDTO detail = skillQueryService.getSkillDetail(
+                item.namespace(),
+                item.slug(),
+                userId,
+                userNsRoles
+        );
+        SkillQueryService.ResolvedVersionDTO resolved = item.publishedVersion() == null
+                ? null
+                : skillQueryService.resolveVersion(
+                        item.namespace(),
+                        item.slug(),
+                        item.publishedVersion().version(),
+                        null,
+                        null,
+                        userId,
+                        userNsRoles
+                );
+
+        return new CliDiscoverItemResponse(
+                item.namespace(),
+                item.slug(),
+                item.displayName(),
+                item.summary(),
+                detail.ownerId(),
+                detail.ownerDisplayName(),
+                item.visibility(),
+                item.status(),
+                item.publishedVersion() != null ? item.publishedVersion().version() : null,
+                item.publishedVersion() != null ? item.publishedVersion().id() : null,
+                resolved != null ? resolved.fingerprint() : null,
+                skillLabelAppService.listSkillLabelsBySkillId(item.id()).stream()
+                        .map(com.iflytek.skillhub.dto.SkillLabelDto::slug)
+                        .toList(),
+                item.updatedAt()
         );
     }
 

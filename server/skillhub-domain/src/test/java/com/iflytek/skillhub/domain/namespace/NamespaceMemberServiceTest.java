@@ -2,6 +2,8 @@ package com.iflytek.skillhub.domain.namespace;
 
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
+import com.iflytek.skillhub.domain.user.UserAccount;
+import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,6 +24,8 @@ class NamespaceMemberServiceTest {
     private NamespaceService namespaceService;
     @Mock
     private NamespaceAccessPolicy namespaceAccessPolicy;
+    @Mock
+    private UserAccountRepository userAccountRepository;
 
     @InjectMocks
     private NamespaceMemberService namespaceMemberService;
@@ -37,6 +41,8 @@ class NamespaceMemberServiceTest {
         when(namespaceAccessPolicy.canManageMembers(namespace)).thenReturn(true);
         when(namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, userId))
                 .thenReturn(Optional.empty());
+        when(userAccountRepository.findById(userId))
+                .thenReturn(Optional.of(new UserAccount(userId, "User Two", "user-2@example.com", null)));
         when(namespaceMemberRepository.save(any(NamespaceMember.class)))
                 .thenReturn(new NamespaceMember(namespaceId, userId, role));
 
@@ -44,6 +50,25 @@ class NamespaceMemberServiceTest {
 
         assertNotNull(result);
         verify(namespaceMemberRepository).save(any(NamespaceMember.class));
+    }
+
+    @Test
+    void addMember_shouldRejectMissingUserAccountBeforeSave() {
+        Long namespaceId = 1L;
+        String userId = "ghost";
+        Namespace namespace = new Namespace("team-a", "Team A", "owner-1");
+
+        when(namespaceService.getNamespace(namespaceId)).thenReturn(namespace);
+        when(namespaceAccessPolicy.canManageMembers(namespace)).thenReturn(true);
+        when(namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, userId))
+                .thenReturn(Optional.empty());
+        when(userAccountRepository.findById(userId)).thenReturn(Optional.empty());
+
+        DomainBadRequestException exception = assertThrows(DomainBadRequestException.class, () ->
+                namespaceMemberService.addMember(namespaceId, userId, NamespaceRole.MEMBER, "user-99"));
+
+        assertEquals("error.admin.user.notFound", exception.messageCode());
+        verify(namespaceMemberRepository, never()).save(any(NamespaceMember.class));
     }
 
     @Test

@@ -36,6 +36,7 @@ vi.mock('@/shared/lib/api-error', () => ({
 
 import {
   WEB_API_PREFIX,
+  authApi,
   buildApiUrl,
   fetchText,
   getDirectAuthRuntimeConfig,
@@ -160,6 +161,37 @@ describe('namespaceApi.delete', () => {
         headers: expect.any(Headers),
       }),
     )
+  })
+})
+
+describe('authApi.logout', () => {
+  it('posts to the normalized logout endpoint with the current CSRF token', async () => {
+    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: 'https://api.example.com/skill_hub' }
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      writable: true,
+      value: {
+        cookie: 'XSRF-TOKEN=test-token',
+      },
+    })
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 204,
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await authApi.logout()
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.com/skill_hub/api/v1/auth/logout',
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.any(Headers),
+      }),
+    )
+    const headers = fetchMock.mock.calls[0][1].headers as Headers
+    expect(headers.get('X-XSRF-TOKEN')).toBe('test-token')
+    expect(headers.get('Accept-Language')).toBe('en')
   })
 })
 

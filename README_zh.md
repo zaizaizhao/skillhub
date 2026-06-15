@@ -129,6 +129,14 @@ skillhub install pdf-parser --agent codex
 skillhub list
 ```
 
+原生 CLI 客户端也可以通过以下接口发现可安装技能：
+
+```http
+GET /api/cli/v1/skills/discover
+```
+
+接口支持 `q`、`namespace`、`owner=self`、`ownerId`、`label`、`visibility`、`page` 和 `size`。匿名请求只返回公开技能；API token 或已登录会话可以看到有权限访问的命名空间或私有技能。
+
 📖 完整指南：[docs/skillhub/guide/cli.md](docs/skillhub/guide/cli.md)
 
 ## 开发

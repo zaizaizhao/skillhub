@@ -150,7 +150,8 @@ public class SecurityConfig {
             )
             .logout(logout -> logout
                 .logoutUrl("/api/v1/auth/logout")
-                .logoutSuccessUrl("/")
+                .logoutSuccessHandler((request, response, authentication) ->
+                    response.setStatus(HttpServletResponse.SC_NO_CONTENT))
                 .invalidateHttpSession(true)
                 .deleteCookies("SESSION")
             )

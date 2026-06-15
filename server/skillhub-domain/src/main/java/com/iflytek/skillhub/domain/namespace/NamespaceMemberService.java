@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.domain.namespace;
 
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -18,13 +19,16 @@ public class NamespaceMemberService {
     private final NamespaceMemberRepository namespaceMemberRepository;
     private final NamespaceService namespaceService;
     private final NamespaceAccessPolicy namespaceAccessPolicy;
+    private final UserAccountRepository userAccountRepository;
 
     public NamespaceMemberService(NamespaceMemberRepository namespaceMemberRepository,
                                   NamespaceService namespaceService,
-                                  NamespaceAccessPolicy namespaceAccessPolicy) {
+                                  NamespaceAccessPolicy namespaceAccessPolicy,
+                                  UserAccountRepository userAccountRepository) {
         this.namespaceMemberRepository = namespaceMemberRepository;
         this.namespaceService = namespaceService;
         this.namespaceAccessPolicy = namespaceAccessPolicy;
+        this.userAccountRepository = userAccountRepository;
     }
 
     @Transactional
@@ -38,6 +42,10 @@ public class NamespaceMemberService {
 
         if (namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, userId).isPresent()) {
             throw new DomainBadRequestException("error.namespace.member.alreadyExists");
+        }
+
+        if (userAccountRepository.findById(userId).isEmpty()) {
+            throw new DomainBadRequestException("error.admin.user.notFound", userId);
         }
 
         NamespaceMember member = new NamespaceMember(namespaceId, userId, role);

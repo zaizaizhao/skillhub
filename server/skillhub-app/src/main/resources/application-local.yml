@@ -6,7 +6,7 @@ spring:
   flyway:
     enabled: true
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:15432/skillhub}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/skillhub}
     username: ${SPRING_DATASOURCE_USERNAME:skillhub}
     password: ${SPRING_DATASOURCE_PASSWORD:skillhub_dev}
   data:

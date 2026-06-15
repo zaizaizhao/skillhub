@@ -3188,6 +3188,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cli/v1/skills/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["discover"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cli/v1/auth/whoami": {
         parameters: {
             query?: never;
@@ -5027,6 +5043,41 @@ export interface components {
             total?: number;
             /** Format: int32 */
             limit?: number;
+        };
+        ApiResponseCliDiscoverResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["CliDiscoverResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+        };
+        CliDiscoverItemResponse: {
+            namespace?: string;
+            slug?: string;
+            displayName?: string;
+            summary?: string;
+            ownerId?: string;
+            ownerDisplayName?: string;
+            visibility?: string;
+            status?: string;
+            publishedVersion?: string;
+            /** Format: int64 */
+            publishedVersionId?: number;
+            fingerprint?: string;
+            labels?: string[];
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        CliDiscoverResponse: {
+            items?: components["schemas"]["CliDiscoverItemResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
         };
         ApiResponseCliWhoAmIResponse: {
             /** Format: int32 */
@@ -10774,6 +10825,36 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCliSearchResponse"];
+                };
+            };
+        };
+    };
+    discover: {
+        parameters: {
+            query?: {
+                q?: string;
+                namespace?: string;
+                owner?: string;
+                ownerId?: string;
+                label?: string[];
+                visibility?: string;
+                sort?: string;
+                page?: string;
+                size?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCliDiscoverResponse"];
                 };
             };
         };

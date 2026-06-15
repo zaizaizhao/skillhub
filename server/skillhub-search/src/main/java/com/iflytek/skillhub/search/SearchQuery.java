@@ -13,7 +13,8 @@ public record SearchQuery(
         int page,
         int size,
         List<String> labelSlugs,
-        String ownerId
+        String ownerId,
+        String visibility
 ) {
     public SearchQuery(
             String keyword,
@@ -22,7 +23,7 @@ public record SearchQuery(
             String sortBy,
             int page,
             int size) {
-        this(keyword, namespaceId, visibilityScope, sortBy, page, size, List.of(), null);
+        this(keyword, namespaceId, visibilityScope, sortBy, page, size, List.of(), null, null);
     }
 
     public SearchQuery(
@@ -33,6 +34,18 @@ public record SearchQuery(
             int page,
             int size,
             List<String> labelSlugs) {
-        this(keyword, namespaceId, visibilityScope, sortBy, page, size, labelSlugs, null);
+        this(keyword, namespaceId, visibilityScope, sortBy, page, size, labelSlugs, null, null);
+    }
+
+    public SearchQuery(
+            String keyword,
+            Long namespaceId,
+            SearchVisibilityScope visibilityScope,
+            String sortBy,
+            int page,
+            int size,
+            List<String> labelSlugs,
+            String ownerId) {
+        this(keyword, namespaceId, visibilityScope, sortBy, page, size, labelSlugs, ownerId, null);
     }
 }

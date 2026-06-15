@@ -107,6 +107,30 @@ class AuthControllerTest {
             .andExpect(jsonPath("$.requestId").isNotEmpty());
     }
 
+    @Test
+    void logoutShouldReturnNoContentWithoutRedirect() throws Exception {
+        PlatformPrincipal principal = new PlatformPrincipal(
+            "user-42",
+            "tester",
+            "tester@example.com",
+            "https://example.com/avatar.png",
+            "local",
+            Set.of("USER")
+        );
+
+        var auth = new UsernamePasswordAuthenticationToken(
+            principal,
+            null,
+            List.of(new SimpleGrantedAuthority("ROLE_USER"))
+        );
+
+        mockMvc.perform(post("/api/v1/auth/logout")
+                .with(csrf())
+                .with(authentication(auth)))
+            .andExpect(status().isNoContent())
+            .andExpect(header().doesNotExist("Location"));
+    }
+
     // ===== AC-P-002: Session refresh when displayName changes =====
 
     @Test

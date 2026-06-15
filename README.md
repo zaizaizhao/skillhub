@@ -123,6 +123,14 @@ skillhub install pdf-parser --agent codex
 skillhub list
 ```
 
+Native CLI clients can also discover installable skills through:
+
+```http
+GET /api/cli/v1/skills/discover
+```
+
+The endpoint supports `q`, `namespace`, `owner=self`, `ownerId`, `label`, `visibility`, `page`, and `size`. Anonymous requests return public skills; API tokens and signed-in sessions can also see authorized namespace or private skills.
+
 📖 Full guide: [docs/skillhub/en/guide/cli.md](docs/skillhub/en/guide/cli.md)
 
 ### Prerequisites

@@ -4,11 +4,14 @@ import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.skill.SkillVersion;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
 import com.iflytek.skillhub.domain.skill.service.SkillDownloadService;
+import com.iflytek.skillhub.domain.skill.service.SkillLifecycleProjectionService;
 import com.iflytek.skillhub.domain.skill.service.SkillPublishService;
 import com.iflytek.skillhub.domain.skill.service.SkillQueryService;
 import com.iflytek.skillhub.domain.skill.validation.PackageEntry;
 import com.iflytek.skillhub.dto.SkillLifecycleVersionResponse;
+import com.iflytek.skillhub.dto.SkillLabelDto;
 import com.iflytek.skillhub.dto.SkillSummaryResponse;
+import com.iflytek.skillhub.dto.cli.CliDiscoverResponse;
 import com.iflytek.skillhub.dto.cli.CliDeleteResponse;
 import com.iflytek.skillhub.dto.cli.CliPublishResponse;
 import com.iflytek.skillhub.dto.cli.CliResolveResponse;
@@ -39,6 +42,7 @@ class CliSkillAppServiceTest {
     @Mock SkillDownloadService skillDownloadService;
     @Mock SkillDeleteAppService skillDeleteAppService;
     @Mock SkillPublishService skillPublishService;
+    @Mock com.iflytek.skillhub.service.SkillLabelAppService skillLabelAppService;
 
     private CliSkillAppService service;
 
@@ -46,7 +50,7 @@ class CliSkillAppServiceTest {
     void setUp() {
         service = new CliSkillAppService(
                 skillSearchAppService, skillQueryService,
-                skillDownloadService, skillDeleteAppService, skillPublishService);
+                skillDownloadService, skillDeleteAppService, skillPublishService, skillLabelAppService);
     }
 
     @Test
@@ -91,6 +95,113 @@ class CliSkillAppServiceTest {
         assertEquals("2.0.0", response.version());
         assertEquals(42L, response.versionId());
         assertEquals("abc123", response.fingerprint());
+    }
+
+    @Test
+    void discover_mapsOwnerLabelsAndFingerprintForCli() {
+        Instant updatedAt = Instant.parse("2026-06-15T00:00:00Z");
+        var published = new SkillLifecycleVersionResponse(42L, "1.3.0", "PUBLISHED");
+        var domainPublished = new SkillLifecycleProjectionService.VersionProjection(42L, "1.3.0", "PUBLISHED");
+        var searchResponse = new SkillSearchAppService.SearchResponse(
+                List.of(new SkillSummaryResponse(
+                        7L,
+                        "api-review",
+                        "API Review",
+                        "Review API changes",
+                        "PRIVATE",
+                        "ACTIVE",
+                        100L,
+                        5,
+                        BigDecimal.valueOf(4.5),
+                        10,
+                        "emrois",
+                        updatedAt,
+                        false,
+                        published,
+                        published,
+                        null,
+                        "PUBLISHED"
+                )),
+                1L,
+                0,
+                100
+        );
+        given(skillSearchAppService.search(
+                "api",
+                "emrois",
+                "newest",
+                0,
+                100,
+                List.of("active"),
+                "user-1",
+                "PRIVATE",
+                "user-1",
+                Map.of()
+        )).willReturn(searchResponse);
+        given(skillQueryService.getSkillDetail("emrois", "api-review", "user-1", Map.of()))
+                .willReturn(new SkillQueryService.SkillDetailDTO(
+                        7L,
+                        "api-review",
+                        "API Review",
+                        "user-1",
+                        "Yanan Zhao",
+                        "Review API changes",
+                        "PRIVATE",
+                        "ACTIVE",
+                        100L,
+                        5,
+                        0,
+                        BigDecimal.valueOf(4.5),
+                        10,
+                        false,
+                        1L,
+                        updatedAt,
+                        updatedAt,
+                        true,
+                        false,
+                        true,
+                        false,
+                        domainPublished,
+                        domainPublished,
+                        null,
+                        null,
+                        "PUBLISHED"
+                ));
+        given(skillQueryService.resolveVersion("emrois", "api-review", "1.3.0", null, null, "user-1", Map.of()))
+                .willReturn(new SkillQueryService.ResolvedVersionDTO(
+                        7L,
+                        "emrois",
+                        "api-review",
+                        "1.3.0",
+                        42L,
+                        "sha256:def456",
+                        true,
+                        "/download"
+                ));
+        given(skillLabelAppService.listSkillLabelsBySkillId(7L))
+                .willReturn(List.of(new SkillLabelDto("active", "CUSTOM", "Active")));
+
+        CliDiscoverResponse response = service.discover(
+                "api",
+                "emrois",
+                "user-1",
+                List.of("active"),
+                "PRIVATE",
+                "newest",
+                0,
+                100,
+                "user-1",
+                Map.of()
+        );
+
+        assertEquals(1L, response.total());
+        assertEquals("emrois", response.items().getFirst().namespace());
+        assertEquals("api-review", response.items().getFirst().slug());
+        assertEquals("Yanan Zhao", response.items().getFirst().ownerDisplayName());
+        assertEquals("1.3.0", response.items().getFirst().publishedVersion());
+        assertEquals(42L, response.items().getFirst().publishedVersionId());
+        assertEquals("sha256:def456", response.items().getFirst().fingerprint());
+        assertEquals(List.of("active"), response.items().getFirst().labels());
     }
 
     @Test

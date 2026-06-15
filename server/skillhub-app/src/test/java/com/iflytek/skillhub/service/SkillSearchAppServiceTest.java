@@ -210,6 +210,18 @@ class SkillSearchAppServiceTest {
     }
 
     @Test
+    void search_shouldNormalizeAndPassVisibilityFilter() {
+        when(searchQueryService.search(any()))
+                .thenReturn(new SearchResult(List.of(), 0, 0, 20));
+
+        service.search("skill", null, "newest", 0, 20, List.of(), "owner-1", "private", null, null);
+
+        ArgumentCaptor<SearchQuery> captor = ArgumentCaptor.forClass(SearchQuery.class);
+        verify(searchQueryService).search(captor.capture());
+        assertEquals("PRIVATE", captor.getValue().visibility());
+    }
+
+    @Test
     void search_shouldIgnoreBlankOwnerIdFilter() {
         when(searchQueryService.search(any()))
                 .thenReturn(new SearchResult(List.of(), 0, 0, 20));

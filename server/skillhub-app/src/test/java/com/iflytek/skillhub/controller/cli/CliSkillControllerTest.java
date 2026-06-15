@@ -18,13 +18,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.lang.reflect.Method;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -71,6 +74,87 @@ class CliSkillControllerTest {
                 .andExpect(jsonPath("$.data.items[0].namespace").value("global"))
                 .andExpect(jsonPath("$.data.items[0].slug").value("pdf-parser"))
                 .andExpect(jsonPath("$.data.items[0].latestVersion").value("1.2.0"));
+    }
+
+    @Test
+    void discoverPassesCliFiltersAndCapsPageSize() throws Exception {
+        given(cliSkillAppService.discover(
+                "api",
+                "emrois",
+                "user-1",
+                List.of("active", "ticiou"),
+                "PRIVATE",
+                "newest",
+                2,
+                100,
+                "user-1",
+                Map.of()
+        )).willReturn(new com.iflytek.skillhub.dto.cli.CliDiscoverResponse(
+                List.of(new com.iflytek.skillhub.dto.cli.CliDiscoverItemResponse(
+                        "emrois",
+                        "api-review",
+                        "API Review",
+                        "Review API changes",
+                        "user-1",
+                        "Yanan Zhao",
+                        "PRIVATE",
+                        "ACTIVE",
+                        "1.3.0",
+                        42L,
+                        "sha256:def456",
+                        List.of("active", "ticiou"),
+                        Instant.parse("2026-06-15T00:00:00Z")
+                )),
+                1,
+                2,
+                100
+        ));
+
+        mockMvc.perform(get("/api/cli/v1/skills/discover")
+                        .param("q", "api")
+                        .param("namespace", "emrois")
+                        .param("owner", "self")
+                        .param("label", "active", "ticiou")
+                        .param("visibility", "private")
+                        .param("sort", "newest")
+                        .param("page", "2")
+                        .param("size", "200")
+                        .requestAttr("userId", "user-1")
+                        .requestAttr("userNsRoles", Map.of()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].namespace").value("emrois"))
+                .andExpect(jsonPath("$.data.items[0].slug").value("api-review"))
+                .andExpect(jsonPath("$.data.items[0].fingerprint").value("sha256:def456"))
+                .andExpect(jsonPath("$.data.items[0].labels[0]").value("active"))
+                .andExpect(jsonPath("$.data.size").value(100));
+
+        verify(cliSkillAppService).discover(
+                "api",
+                "emrois",
+                "user-1",
+                List.of("active", "ticiou"),
+                "PRIVATE",
+                "newest",
+                2,
+                100,
+                "user-1",
+                Map.of()
+        );
+    }
+
+    @Test
+    void discoverOwnerSelfRequiresAuthentication() throws Exception {
+        mockMvc.perform(get("/api/cli/v1/skills/discover").param("owner", "self"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void discoverRejectsConflictingOwnerFilters() throws Exception {
+        mockMvc.perform(get("/api/cli/v1/skills/discover")
+                        .param("owner", "self")
+                        .param("ownerId", "user-2")
+                        .requestAttr("userId", "user-1"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
